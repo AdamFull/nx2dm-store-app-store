@@ -5,7 +5,7 @@
 #include "core/foundation/core/foundation.h"
 #include "core/foundation/strings/utf8_string.h"
 
-#include <mutex>
+#include "core/foundation/threading/sync.h"
 
 namespace nxm::store_app_store {
 
@@ -48,7 +48,7 @@ public:
 
 private:
   GameCenterPlatform &m_platform;
-  mutable std::mutex m_mutex;
+  mutable nx::mutex m_mutex;
   bool m_submit_pending = false;
   bool m_download_pending = false;
 

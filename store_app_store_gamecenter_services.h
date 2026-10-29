@@ -4,7 +4,7 @@
 
 #include "store/store_service.h"
 
-#include <mutex>
+#include "core/foundation/threading/sync.h"
 
 namespace nxm::store_app_store {
 
@@ -63,7 +63,7 @@ public:
 
 private:
   GameCenterPlatform &m_platform;
-  mutable std::mutex m_mutex;
+  mutable nx::mutex m_mutex;
   nx::vector<nx::string> m_achievement_ids;
   nx::vector<nx::string> m_unlocked_ids;
 };
@@ -106,7 +106,7 @@ public:
 
 private:
   GameCenterPlatform &m_platform;
-  mutable std::mutex m_mutex;
+  mutable nx::mutex m_mutex;
   nx::vector<nx::string> m_keys;
   mutable nx::string m_read_buffer;
 };

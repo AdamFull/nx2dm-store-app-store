@@ -20,7 +20,7 @@ bool GameCenterAchievements::unlock(const nx::string_view id) {
   achievement.showsCompletionBanner = YES;
   [GKAchievement reportAchievements:@[ achievement ] completionHandler:nil];
 
-  const std::lock_guard lock(m_mutex);
+  const nx::scoped_lock lock(m_mutex);
   for (const nx::string &unlocked : m_unlocked_ids)
     if (unlocked.view() == id)
       return true;
@@ -29,7 +29,7 @@ bool GameCenterAchievements::unlock(const nx::string_view id) {
 }
 
 bool GameCenterAchievements::is_unlocked(const nx::string_view id) const {
-  const std::lock_guard lock(m_mutex);
+  const nx::scoped_lock lock(m_mutex);
   for (const nx::string &unlocked : m_unlocked_ids)
     if (unlocked.view() == id)
       return true;
@@ -37,7 +37,7 @@ bool GameCenterAchievements::is_unlocked(const nx::string_view id) const {
 }
 
 nx::vector<nx::string> GameCenterAchievements::achievement_ids() const {
-  const std::lock_guard lock(m_mutex);
+  const nx::scoped_lock lock(m_mutex);
   return m_achievement_ids;
 }
 
@@ -53,7 +53,7 @@ void GameCenterAchievements::refresh(const nx::vector<nx::string> &) {
         ids.reserve(descriptions.count);
         for (GKAchievementDescription *description in descriptions)
           ids.emplace_back(description.identifier.UTF8String);
-        const std::lock_guard lock(m_mutex);
+        const nx::scoped_lock lock(m_mutex);
         m_achievement_ids = std::move(ids);
       }];
 
@@ -65,7 +65,7 @@ void GameCenterAchievements::refresh(const nx::vector<nx::string> &) {
         for (GKAchievement *achievement in achievements)
           if (achievement.percentComplete >= 100.0)
             unlocked.emplace_back(achievement.identifier.UTF8String);
-        const std::lock_guard lock(m_mutex);
+        const nx::scoped_lock lock(m_mutex);
         m_unlocked_ids = std::move(unlocked);
       }];
 }
@@ -107,7 +107,7 @@ nx::string GameCenterCloudSaves::read(const nx::string_view key) const {
             content.resize(data.length);
             if (data.length > 0)
               std::memcpy(content.data(), data.bytes, data.length);
-            const std::lock_guard lock(m_mutex);
+            const nx::scoped_lock lock(m_mutex);
             m_read_buffer = std::move(content);
           }];
           break;
@@ -117,12 +117,12 @@ nx::string GameCenterCloudSaves::read(const nx::string_view key) const {
   // returns whatever was cached from the last successful read (empty the
   // first time), and the real content lands once the completion handlers
   // above run.
-  const std::lock_guard lock(m_mutex);
+  const nx::scoped_lock lock(m_mutex);
   return m_read_buffer;
 }
 
 bool GameCenterCloudSaves::exists(const nx::string_view key) const {
-  const std::lock_guard lock(m_mutex);
+  const nx::scoped_lock lock(m_mutex);
   for (const nx::string &existing : m_keys)
     if (existing.view() == key)
       return true;
@@ -138,7 +138,7 @@ bool GameCenterCloudSaves::remove(const nx::string_view key) {
 }
 
 nx::vector<nx::string> GameCenterCloudSaves::keys() const {
-  const std::lock_guard lock(m_mutex);
+  const nx::scoped_lock lock(m_mutex);
   return m_keys;
 }
 
@@ -154,7 +154,7 @@ void GameCenterCloudSaves::refresh_keys() {
         names.reserve(savedGames.count);
         for (GKSavedGame *savedGame in savedGames)
           names.emplace_back(savedGame.name.UTF8String);
-        const std::lock_guard lock(m_mutex);
+        const nx::scoped_lock lock(m_mutex);
         m_keys = std::move(names);
       }];
 }
