@@ -84,41 +84,54 @@ bool GameCenterCloudSaves::write(const nx::string_view key,
   return true;
 }
 
-nx::string GameCenterCloudSaves::read(const nx::string_view key) const {
-  if (!m_platform.authenticated())
-    return {};
-  // One in-flight read at a time, the same simplification EgsCloudSaves'
-  // own m_read_buffer already documents - the completion handlers below
-  // always overwrite m_read_buffer unconditionally rather than re-checking
-  // which key they were answering.
-  NSString *const name = [NSString stringWithUTF8String:nx::string(key).c_str()];
+bool GameCenterCloudSaves::request_read(const nx::string_view key) {
+  if (!m_platform.authenticated() ||
+      last_read().status == store::CloudReadStatus::Pending)
+    return false;
+  m_read = {.key = nx::string(key), .status = store::CloudReadStatus::Pending};
+  const nx::string asked = m_read.key;
+  const auto land = [this, asked](const store::CloudReadStatus status,
+                                  nx::string value) {
+    const nx::scoped_lock lock(m_mutex);
+    m_landed = store::CloudRead{
+        .key = asked, .value = std::move(value), .status = status};
+  };
+  NSString *const name = [NSString stringWithUTF8String:asked.c_str()];
   [[GKLocalPlayer localPlayer]
       fetchSavedGamesWithCompletionHandler:^(NSArray<GKSavedGame *> *savedGames,
                                              NSError *error) {
-        if (error != nil)
+        if (error != nil) {
+          land(store::CloudReadStatus::Failed, {});
           return;
+        }
         for (GKSavedGame *savedGame in savedGames) {
           if (![savedGame.name isEqualToString:name])
             continue;
           [savedGame loadDataWithCompletionHandler:^(NSData *data, NSError *loadError) {
-            if (loadError != nil)
+            if (loadError != nil) {
+              land(store::CloudReadStatus::Failed, {});
               return;
+            }
             nx::string content;
             content.resize(data.length);
             if (data.length > 0)
               std::memcpy(content.data(), data.bytes, data.length);
-            const nx::scoped_lock lock(m_mutex);
-            m_read_buffer = std::move(content);
+            land(store::CloudReadStatus::Found, std::move(content));
           }];
-          break;
+          return;
         }
+        land(store::CloudReadStatus::Missing, {});
       }];
-  // The read is asynchronous - like every other query in this module, this
-  // returns whatever was cached from the last successful read (empty the
-  // first time), and the real content lands once the completion handlers
-  // above run.
+  return true;
+}
+
+const store::CloudRead &GameCenterCloudSaves::last_read() const {
   const nx::scoped_lock lock(m_mutex);
-  return m_read_buffer;
+  if (m_landed.has_value()) {
+    m_read = std::move(*m_landed);
+    m_landed.reset();
+  }
+  return m_read;
 }
 
 bool GameCenterCloudSaves::exists(const nx::string_view key) const {

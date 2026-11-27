@@ -6,6 +6,8 @@
 
 #include "core/foundation/threading/sync.h"
 
+#include <optional>
+
 namespace nxm::store_app_store {
 
 /// Two of the five neutral services, backed by Game Center - the two that
@@ -81,11 +83,10 @@ public:
 
   /// Fires `-[GKLocalPlayer fetchSavedGamesWithCompletionHandler:]` to find
   /// the matching save, then `-[GKSavedGame
-  /// loadDataWithCompletionHandler:]` - asynchronous like every call here,
-  /// so this returns whatever was cached from the last successful read of
-  /// this key (empty the first time), the exact shape
-  /// `EgsCloudSaves::read()` already documents for the same reason.
-  [[nodiscard]] nx::string read(nx::string_view key) const override;
+  /// loadDataWithCompletionHandler:]`. The handlers hand the result over
+  /// under m_mutex; last_read() publishes it on the caller's thread.
+  bool request_read(nx::string_view key) override;
+  [[nodiscard]] const store::CloudRead &last_read() const override;
   /// Reads the cached name list `refresh_keys()` populates - GameKit has no
   /// synchronous per-key existence check.
   [[nodiscard]] bool exists(nx::string_view key) const override;
@@ -108,7 +109,8 @@ private:
   GameCenterPlatform &m_platform;
   mutable nx::mutex m_mutex;
   nx::vector<nx::string> m_keys;
-  mutable nx::string m_read_buffer;
+  mutable store::CloudRead m_read;
+  mutable std::optional<store::CloudRead> m_landed;
 };
 
 }
